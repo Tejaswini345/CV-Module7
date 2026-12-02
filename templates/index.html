@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CV Assignment Module 2</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 30px auto;
+            padding: 0 15px;
+            color: #333;
+        }
+        h2 {
+            margin-bottom: 5px;
+        }
+        .selector-box {
+            margin: 15px 0;
+            padding: 12px;
+            background: #f1f3f5;
+            border-radius: 5px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        select {
+            padding: 6px 10px;
+            font-size: 14px;
+            border-radius: 4px;
+            border: 1px solid #ccc;
+        }
+        button {
+            padding: 6px 14px;
+            background: #6c757d;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 13px;
+        }
+        button:hover {
+            background: #5a6268;
+        }
+        .img-wrapper {
+            position: relative;
+            display: inline-block;
+            border: 1px solid #ccc;
+            margin-top: 10px;
+            line-height: 0;
+        }
+        .img-wrapper img {
+            max-width: 100%;
+            height: auto;
+            display: block;
+            cursor: crosshair;
+        }
+        .img-wrapper canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+        .result-box {
+            margin-top: 20px;
+            padding: 15px;
+            background: #e8f4fd;
+            border: 1px solid #b6d4fe;
+            border-radius: 5px;
+        }
+        .result-box h3 {
+            margin: 0 0 10px 0;
+            color: #084298;
+        }
+        .result-box p {
+            margin: 5px 0;
+            font-size: 15px;
+        }
+        .distance-val {
+            font-size: 20px;
+            font-weight: bold;
+            color: #0d6efd;
+        }
+    </style>
+</head>
+<body>
+
+    <h2>Real-World 2D Object Dimension Measurement</h2>
+    <p style="color: #666; font-size: 14px;">Select an object image from the dropdown, then click 2 points on the object to get its distance.</p>
+
+    <!-- 1. Dropdown to choose from 20 sample images -->
+    <div class="selector-box">
+        <label for="imgSelect"><strong>Select Sample Image:</strong></label>
+        <select id="imgSelect" onchange="window.location.href='/?image=' + encodeURIComponent(this.value)">
+            {% for img in images %}
+                <option value="{{ img }}" {% if img == selected_image %}selected{% endif %}>{{ loop.index }}. {{ img }}</option>
+            {% endfor %}
+        </select>
+        <button type="button" id="resetBtn">Reset Points</button>
+    </div>
+
+    <!-- 2. Image and Click Canvas -->
+    {% if selected_image %}
+        <div class="img-wrapper">
+            <img id="objectImg" src="/image/{{ selected_image }}" alt="{{ selected_image }}">
+            <canvas id="clickCanvas"></canvas>
+        </div>
+
+        <!-- 3. Calculated Distance Result -->
+        <div class="result-box">
+            <h3>Calculated Distance</h3>
+            <p><strong>Point 1:</strong> <span id="p1Text">Click to select</span></p>
+            <p><strong>Point 2:</strong> <span id="p2Text">Click to select</span></p>
+            <p><strong>&Delta;X:</strong> <span id="dxText">--</span> mm</p>
+            <p><strong>&Delta;Y:</strong> <span id="dyText">--</span> mm</p>
+            <p><strong>Real-World Size:</strong> <span id="distText" class="distance-val">-- mm</span></p>
+        </div>
+    {% endif %}
+
+    <script>
+        const img = document.getElementById('objectImg');
+        const canvas = document.getElementById('clickCanvas');
+        let points = [];
+
+        if (img && canvas) {
+            const ctx = canvas.getContext('2d');
+
+            function resize() {
+                canvas.width = img.clientWidth;
+                canvas.height = img.clientHeight;
+                draw();
+            }
+
+            img.onload = resize;
+            window.addEventListener('resize', resize);
+            if (img.complete) resize();
+
+            img.addEventListener('click', (e) => {
+                const rect = img.getBoundingClientRect();
+                const clickX = e.clientX - rect.left;
+                const clickY = e.clientY - rect.top;
+
+                // Scale to full image resolution
+                const scaleX = img.naturalWidth / img.clientWidth;
+                const scaleY = img.naturalHeight / img.clientHeight;
+
+                const origX = Math.round(clickX * scaleX);
+                const origY = Math.round(clickY * scaleY);
+
+                if (points.length >= 2) {
+                    points = [];
+                }
+
+                points.push({
+                    dispX: clickX,
+                    dispY: clickY,
+                    x: origX,
+                    y: origY
+                });
+
+                draw();
+
+                if (points.length === 1) {
+                    document.getElementById('p1Text').innerText = `(${origX}, ${origY})`;
+                    document.getElementById('p2Text').innerText = 'Click Point 2...';
+                }
+
+                if (points.length === 2) {
+                    document.getElementById('p2Text').innerText = `(${origX}, ${origY})`;
+
+                    fetch('/calculate', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            p1: { x: points[0].x, y: points[0].y },
+                            p2: { x: points[1].x, y: points[1].y }
+                        })
+                    })
+                    .then(res => res.json())
+                    .then(data => {
+                        document.getElementById('dxText').innerText = data.dX;
+                        document.getElementById('dyText').innerText = data.dY;
+                        document.getElementById('distText').innerText = `${data.distance} mm (${data.distance_cm} cm)`;
+                    })
+                    .catch(err => console.error(err));
+                }
+            });
+
+            function draw() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+                if (points.length >= 1) {
+                    drawDot(points[0].dispX, points[0].dispY, '#d9534f', 'P1');
+                }
+
+                if (points.length === 2) {
+                    drawDot(points[1].dispX, points[1].dispY, '#0275d8', 'P2');
+
+                    // Connecting Line
+                    ctx.beginPath();
+                    ctx.strokeStyle = '#5cb85c';
+                    ctx.lineWidth = 2;
+                    ctx.moveTo(points[0].dispX, points[0].dispY);
+                    ctx.lineTo(points[1].dispX, points[1].dispY);
+                    ctx.stroke();
+                }
+            }
+
+            function drawDot(x, y, color, label) {
+                ctx.beginPath();
+                ctx.arc(x, y, 5, 0, Math.PI * 2);
+                ctx.fillStyle = color;
+                ctx.fill();
+                ctx.strokeStyle = '#fff';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                ctx.font = 'bold 12px Arial';
+                ctx.fillStyle = color;
+                ctx.fillText(label, x + 8, y - 4);
+            }
+
+            document.getElementById('resetBtn').addEventListener('click', () => {
+                points = [];
+                draw();
+                document.getElementById('p1Text').innerText = 'Click to select';
+                document.getElementById('p2Text').innerText = 'Click to select';
+                document.getElementById('dxText').innerText = '--';
+                document.getElementById('dyText').innerText = '--';
+                document.getElementById('distText').innerText = '-- mm';
+            });
+        }
+    </script>
+</body>
+</html>

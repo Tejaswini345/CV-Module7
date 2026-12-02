@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>CSc 8830 - Assignment 7</title>
+<style>
+img:not([src]){display:none}
+body{font-family:system-ui,sans-serif;max-width:1000px;margin:24px auto;padding:0 16px;color:#222}
+section{border:1px solid #ccc;border-radius:8px;padding:16px;margin:20px 0}
+canvas{max-width:100%;border:1px solid #888;cursor:crosshair;display:block;margin:8px 0}
+img.small{max-width:48%} pre{background:#f4f4f4;padding:10px;white-space:pre-wrap}
+button,select,input{margin:3px} label{display:inline-block;margin-right:8px}
+.gal{display:flex;flex-wrap:wrap;gap:12px}.gal figure{margin:0;width:150px;cursor:pointer;font-size:12px}.gal img{width:150px;border:2px solid #ccc;border-radius:6px}.gal figure:hover img,.gal figure.sel img{border-color:#06c}details{margin:10px 0}</style></head><body>
+<h1>CSc 8830 - Assignment 7 (Stereo)</h1>
+<p>Calibrated stereo size estimation (Part 1), uncalibrated-stereo derivation (Part 2, see report PDF),
+room dimensions from stereo video (Part 3).</p>
+
+<section id="result"><h2>Result: object size from calibrated stereo (pre-computed)</h2>
+<p style="font-size:13px"><b>Shoe box pair</b> (photos IMG_4084 and IMG_4085, same phone, moved sideways about 148 mm; the pose of the second photo is taken from the checkerboard in the scene).
+The four corners of the box front face were clicked on the rectified left image; depth Z = f&middot;B/d was computed for each corner (0.68&ndash;0.74 m), then the 3D distances between the corners.</p>
+<img src="/static/result_box_annotated.png" alt="Clicked corners on the box" style="max-width:100%;border:1px solid #888">
+<img src="/static/result_box_report.png" alt="Stereo measurement report" style="max-width:100%;border:1px solid #888;margin-top:6px">
+<table style="border-collapse:collapse;margin-top:8px;font-size:13px">
+<tr style="background:#dfe7f2"><th style="border:1px solid #999;padding:3px 8px">Edge</th><th style="border:1px solid #999;padding:3px 8px">Tape (mm)</th><th style="border:1px solid #999;padding:3px 8px">Stereo (mm)</th><th style="border:1px solid #999;padding:3px 8px">Error</th></tr>
+<tr><td style="border:1px solid #999;padding:3px 8px">Lid top edge (4-1)</td><td style="border:1px solid #999;padding:3px 8px">240</td><td style="border:1px solid #999;padding:3px 8px">241.5</td><td style="border:1px solid #999;padding:3px 8px">+0.6 %</td></tr>
+<tr><td style="border:1px solid #999;padding:3px 8px">Base bottom edge (2-3)</td><td style="border:1px solid #999;padding:3px 8px">230</td><td style="border:1px solid #999;padding:3px 8px">228.2</td><td style="border:1px solid #999;padding:3px 8px">-0.8 %</td></tr>
+<tr><td style="border:1px solid #999;padding:3px 8px">Left edge, height (1-2)</td><td style="border:1px solid #999;padding:3px 8px">-</td><td style="border:1px solid #999;padding:3px 8px">98.3</td><td style="border:1px solid #999;padding:3px 8px">-</td></tr>
+<tr><td style="border:1px solid #999;padding:3px 8px">Right edge, height (3-4)</td><td style="border:1px solid #999;padding:3px 8px">-</td><td style="border:1px solid #999;padding:3px 8px">95.1</td><td style="border:1px solid #999;padding:3px 8px">-</td></tr>
+</table>
+<p style="font-size:12px;color:#555">The interactive version below lets you load this pair or any other sample and click your own points.</p>
+</section>
+<section id="part1"><h2>Part 1 - Object size (calibrated stereo)</h2>
+<p id="p1-note" style="font-size:13px"></p>
+<p style="font-size:12px;color:#555">Choose a sample pair in the gallery below, then click points on the left image (Rectangle: 4 corners in order; Circle: 2 opposite rim points; Polygon: all vertices) and press <b>Measure</b>.</p>
+<label>Shape
+<select id="p1-mode"><option value="rectangle">Rectangle (4 corners, in order)</option>
+<option value="circle">Circle (2 opposite or 3 rim points)</option>
+<option value="polygon">Polygon (all vertices, in order)</option></select></label>
+<button id="p1-undo">Undo</button><button id="p1-clear">Clear</button><button id="p1-measure">Measure</button>
+<canvas id="p1-canvas" width="10" height="10"></canvas>
+<pre id="p1-out"></pre>
+<img id="p1-right-img" class="small" alt="">
+<h3>Choose another sample pair</h3><div class="gal" id="p1-samples"></div>
+<details><summary><b>Upload your own pair</b></summary>
+<label>Left image <input type="file" id="p1-left" accept="image/*"></label>
+<label>Right image <input type="file" id="p1-right" accept="image/*"></label>
+<label>slide distance (mm) <input type="number" id="p1-base" value="80" step="0.5" style="width:70px"></label>
+<label><input type="checkbox" id="p1-board" checked> checkerboard (9x6) visible in both shots</label> <label>square (mm) <input type="number" id="p1-sq" value="24" style="width:60px"></label>
+<button id="p1-go">Rectify</button></details>
+</section>
+
+<section id="part3"><h2>Part 3 - Room dimensions from stereo video</h2>
+<label>Left video (or side-by-side video) <input type="file" id="p3-left" accept="video/*"></label>
+<label>Right video <input type="file" id="p3-right" accept="video/*"></label><br>
+<label><input type="checkbox" id="p3-sbs"> single side-by-side video</label>
+<label>time (s) <input type="number" id="p3-t" value="2" step="0.1" style="width:70px"></label>
+<label>right offset (s) <input type="number" id="p3-off" value="0" step="0.01" style="width:70px"></label>
+<label>slide distance (mm) <input type="number" id="p3-base" value="80" step="0.5" style="width:70px"></label>
+<label><input type="checkbox" id="p3-board" checked> checkerboard (9x6) visible in both shots</label> <label>square (mm) <input type="number" id="p3-sq" value="24" style="width:60px"></label>
+<button id="p3-go">Grab frame + rectify</button><br>
+<label>Mode <select id="p3-mode"><option value="segments">Manual segments (click 2 ends each)</option>
+<option value="wall_segments">Wall-plane segments (both ends on the same flat wall)</option></select></label>
+<label>reference length of segment 1 (mm, optional) <input type="number" id="p3-ref" style="width:80px"></label>
+<button id="p3-undo">Undo</button><button id="p3-clear">Clear</button>
+<button id="p3-measure">Measure segments</button><button id="p3-auto">Auto: depth + plane fit</button>
+<canvas id="p3-canvas" width="10" height="10"></canvas>
+<img id="p3-right-img" class="small" alt=""><img id="p3-disp" class="small" alt="">
+<pre id="p3-out"></pre></section>
+<script src="/static/stereo.js"></script></body></html>
